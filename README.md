@@ -1,6 +1,6 @@
 # Payment Gateway API Optimization POC
 
-Proof of Concept backend for a FinTech electronic payment system using Go, Gin, PostgreSQL, Redis, Redis Stream, JWT, HMAC SHA512 Base64 signatures, Docker Compose, Postman, and GitHub Actions.
+Proof of Concept backend for a FinTech  payment system using Go, Gin, PostgreSQL, Redis, Redis Stream, JWT, HMAC SHA512 Base64 signatures, Docker Compose, Postman, and GitHub Actions.
 
 ## Architecture
 
