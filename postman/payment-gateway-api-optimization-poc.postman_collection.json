@@ -1,0 +1,177 @@
+{
+  "info": {
+    "name": "Payment Gateway API Optimization POC",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080"
+    },
+    {
+      "key": "hmac_secret",
+      "value": "speskilltest"
+    },
+    {
+      "key": "access_token",
+      "value": ""
+    },
+    {
+      "key": "request_id",
+      "value": ""
+    },
+    {
+      "key": "rrn",
+      "value": ""
+    },
+    {
+      "key": "bill_number",
+      "value": ""
+    },
+    {
+      "key": "transaction_datetime",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Auth Token",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"client_id\": \"merchant-client-id\",\n  \"client_secret\": \"merchant-client-secret\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/auth/token",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "auth",
+            "token"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "pm.test('auth succeeds', function () {",
+              "  pm.response.to.have.status(200);",
+              "});",
+              "const body = pm.response.json();",
+              "pm.collectionVariables.set('access_token', body.access_token);"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ]
+    },
+    {
+      "name": "Transaction Notification",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const suffix = Date.now().toString();",
+              "pm.collectionVariables.set('request_id', 'req-' + suffix);",
+              "pm.collectionVariables.set('rrn', suffix.slice(-12));",
+              "pm.collectionVariables.set('bill_number', 'bill-' + suffix);",
+              "const jakartaOffsetMs = 7 * 60 * 60 * 1000;",
+              "pm.collectionVariables.set('transaction_datetime', new Date(Date.now() + jakartaOffsetMs).toISOString().slice(0, 19));",
+              "const payload = `${pm.collectionVariables.get('request_id')}:${pm.collectionVariables.get('rrn')}:008800223497`;",
+              "const signature = CryptoJS.HmacSHA512(payload, pm.collectionVariables.get('hmac_secret')).toString(CryptoJS.enc.Base64);",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: signature });"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": ""
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"request_id\": \"{{request_id}}\",\n  \"customer_pan\": \"936000111000000019\",\n  \"amount\": \"10000.00\",\n  \"transaction_datetime\": \"{{transaction_datetime}}\",\n  \"rrn\": \"{{rrn}}\",\n  \"bill_number\": \"{{bill_number}}\",\n  \"customer_name\": \"John Doe\",\n  \"merchant_id\": \"008800223497\",\n  \"merchant_name\": \"Sukses Makmur Bendungan Hilir\",\n  \"merchant_city\": \"Jakarta Pusat\",\n  \"currency_code\": \"360\",\n  \"payment_status\": \"00\",\n  \"payment_description\": \"Payment Success\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/transaction-notification",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "transaction-notification"
+          ]
+        }
+      }
+    },
+    {
+      "name": "Check Status",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "exec": [
+              "const billNumber = pm.collectionVariables.get('bill_number');",
+              "const signature = CryptoJS.HmacSHA512(billNumber, pm.collectionVariables.get('hmac_secret')).toString(CryptoJS.enc.Base64);",
+              "pm.request.headers.upsert({ key: 'X-Signature', value: signature });"
+            ],
+            "type": "text/javascript"
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{access_token}}"
+          },
+          {
+            "key": "X-Signature",
+            "value": ""
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"request_id\": \"status-{{request_id}}\",\n  \"bill_number\": \"{{bill_number}}\"\n}"
+        },
+        "url": {
+          "raw": "{{base_url}}/check-status",
+          "host": [
+            "{{base_url}}"
+          ],
+          "path": [
+            "check-status"
+          ]
+        }
+      }
+    }
+  ]
+}
